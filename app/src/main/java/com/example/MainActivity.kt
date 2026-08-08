@@ -1,0 +1,198 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.ListAlt
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.ListAlt
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.TaskViewModel
+import com.example.ui.components.AndyCodedHeader
+import com.example.ui.components.CreateEditTaskSheet
+import com.example.ui.components.ProgressLogDialog
+import com.example.ui.components.SnoozeDialog
+import com.example.ui.screens.CalendarScreen
+import com.example.ui.screens.DevicesSyncScreen
+import com.example.ui.screens.SnoozeRemindersScreen
+import com.example.ui.screens.TasksScreen
+import com.example.ui.theme.AndyCodedTheme
+import com.example.ui.theme.AndyPrimary
+import com.example.ui.theme.CodedPrimary
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: TaskViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        setContent {
+            AndyCodedTheme {
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                var currentTab by remember { mutableStateOf(0) } // 0: Tasks, 1: Snooze, 2: Calendar, 3: Devices
+
+                Scaffold(
+                    topBar = {
+                        AndyCodedHeader(
+                            searchQuery = uiState.searchQuery,
+                            onSearchQueryChanged = viewModel::onSearchQueryChanged,
+                            isSyncing = uiState.isSyncing,
+                            lastSyncTimeFormatted = uiState.lastSyncTimeFormatted,
+                            onForceSyncClicked = viewModel::triggerRealtimeDeviceSync
+                        )
+                    },
+                    bottomBar = {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .testTag("bottom_navigation")
+                        ) {
+                            NavigationBarItem(
+                                selected = currentTab == 0,
+                                onClick = { currentTab = 0 },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (currentTab == 0) Icons.Default.ListAlt else Icons.Outlined.ListAlt,
+                                        contentDescription = "Tasks"
+                                    )
+                                },
+                                label = { Text("Tasks") },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = AndyPrimary)
+                            )
+
+                            NavigationBarItem(
+                                selected = currentTab == 1,
+                                onClick = { currentTab = 1 },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (currentTab == 1) Icons.Default.Alarm else Icons.Outlined.Alarm,
+                                        contentDescription = "Snooze"
+                                    )
+                                },
+                                label = { Text("Snooze (6h/12h/24h)") },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = AndyPrimary)
+                            )
+
+                            NavigationBarItem(
+                                selected = currentTab == 2,
+                                onClick = { currentTab = 2 },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (currentTab == 2) Icons.Default.CalendarMonth else Icons.Outlined.CalendarMonth,
+                                        contentDescription = "Calendar"
+                                    )
+                                },
+                                label = { Text("Calendar") },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = CodedPrimary)
+                            )
+
+                            NavigationBarItem(
+                                selected = currentTab == 3,
+                                onClick = { currentTab = 3 },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (currentTab == 3) Icons.Default.Devices else Icons.Outlined.Devices,
+                                        contentDescription = "Devices"
+                                    )
+                                },
+                                label = { Text("Devices Sync") },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = AndyPrimary)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        when (currentTab) {
+                            0 -> TasksScreen(
+                                tasks = uiState.tasks,
+                                allTasksCount = uiState.tasks.size,
+                                selectedCategory = uiState.selectedCategory,
+                                onCategorySelected = viewModel::onCategorySelected,
+                                selectedStatusFilter = uiState.selectedStatusFilter,
+                                onStatusFilterSelected = viewModel::onStatusFilterSelected,
+                                onLogProgressClicked = viewModel::openProgressLogDialog,
+                                onSnoozeClicked = viewModel::openSnoozeDialog,
+                                onToggleCalendarSync = { viewModel.toggleCalendarSync(it.id) },
+                                onEditClicked = viewModel::openEditTaskSheet,
+                                onDeleteClicked = viewModel::deleteTask,
+                                onCreateNewTaskClicked = viewModel::openCreateTaskSheet
+                            )
+
+                            1 -> SnoozeRemindersScreen(
+                                tasks = uiState.tasks,
+                                onLogProgressClicked = viewModel::openProgressLogDialog,
+                                onSnoozeClicked = viewModel::openSnoozeDialog
+                            )
+
+                            2 -> CalendarScreen(
+                                tasks = uiState.tasks,
+                                onToggleCalendarSync = { viewModel.toggleCalendarSync(it.id) }
+                            )
+
+                            3 -> DevicesSyncScreen(
+                                devices = uiState.devices,
+                                isSyncing = uiState.isSyncing,
+                                onForceSyncClicked = viewModel::triggerRealtimeDeviceSync
+                            )
+                        }
+
+                        // Dialogs & Sheets
+                        uiState.progressLogTask?.let { task ->
+                            ProgressLogDialog(
+                                task = task,
+                                onDismiss = viewModel::closeProgressLogDialog,
+                                onLogSubmitted = { note, mins, inc ->
+                                    viewModel.logProgress(task.id, note, mins, inc)
+                                }
+                            )
+                        }
+
+                        uiState.snoozeTask?.let { task ->
+                            SnoozeDialog(
+                                task = task,
+                                onDismiss = viewModel::closeSnoozeDialog,
+                                onSnoozeConfirmed = { hours ->
+                                    viewModel.snoozeTaskReminder(task.id, hours)
+                                }
+                            )
+                        }
+
+                        if (uiState.showCreateTaskSheet) {
+                            CreateEditTaskSheet(
+                                taskToEdit = uiState.editingTask,
+                                onDismiss = viewModel::closeTaskSheet,
+                                onSaveTask = viewModel::saveTask
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

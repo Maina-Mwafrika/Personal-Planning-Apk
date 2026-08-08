@@ -1,0 +1,6 @@
+{
+  "name": "AndyCided",
+  "description": "Real-time task & project manager with dual-color branding, customizable snooze reminders, schedule status tracking, and system calendar integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
