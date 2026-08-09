@@ -1,9 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,10 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ListAlt
-import androidx.compose.material.icons.filled.TrendingUp
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,10 +18,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.ScheduleStatus
 import com.example.data.TaskCategory
 import com.example.data.TaskEntity
@@ -36,6 +32,7 @@ import com.example.ui.components.TaskCard
 import com.example.ui.theme.*
 import com.example.util.bounceOnClick
 import com.example.util.bounceOnPress
+import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,16 +51,26 @@ fun TasksScreen(
     onCreateNewTaskClicked: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var activeTab by remember { mutableStateOf(0) } // 0: Today, 1: Upcoming, 2: Behind
+    var activeTab by remember { mutableStateOf(0) } // 0: Active Today, 1: Done/Upcoming, 2: Behind/At Risk
     var showConfetti by remember { mutableStateOf(false) }
 
     val onTrackCount = tasks.count { it.status == ScheduleStatus.ON_TRACK.name }
     val atRiskCount = tasks.count { it.status == ScheduleStatus.AT_RISK.name }
     val behindCount = tasks.count { it.status == ScheduleStatus.BEHIND_SCHEDULE.name }
 
+    // End of today timestamp for proper date-based filtering
+    val todayEndMillis = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+    }
+
     val filteredByTabTasks = when (activeTab) {
-        0 -> tasks.filter { it.progressPercentage < 100 }
-        1 -> tasks.filter { it.progressPercentage >= 100 }
+        0 -> tasks.filter { it.progressPercentage < 100 && it.targetDate <= todayEndMillis + (24 * 3600_000L) } // Active Today / Due Soon
+        1 -> tasks.filter { it.progressPercentage >= 100 || it.targetDate > todayEndMillis + (24 * 3600_000L) } // Done or Upcoming Future
         2 -> tasks.filter { it.status == ScheduleStatus.BEHIND_SCHEDULE.name || it.status == ScheduleStatus.AT_RISK.name }
         else -> tasks
     }
@@ -178,7 +185,7 @@ fun TasksScreen(
                 }
             }
 
-            // Top View Tabs ("Today", "Done / Upcoming", "Behind")
+            // Top View Tabs ("Active Today", "Done / Upcoming", "Behind / At Risk")
             TabRow(
                 selectedTabIndex = activeTab,
                 containerColor = DarkBackground,
@@ -190,28 +197,40 @@ fun TasksScreen(
                 Tab(
                     selected = activeTab == 0,
                     onClick = { activeTab = 0 },
-                    text = { Text("Today (${tasks.count { it.progressPercentage < 100 }})", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                    text = {
+                        Text(
+                            text = stringResource(R.string.tab_active_today) + " (${tasks.count { it.progressPercentage < 100 && it.targetDate <= todayEndMillis + (24 * 3600_000L) }})",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
                 )
                 Tab(
                     selected = activeTab == 1,
                     onClick = { activeTab = 1 },
-                    text = { Text("Done / Upcoming", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                    text = {
+                        Text(
+                            text = stringResource(R.string.tab_done_upcoming),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
                 )
                 Tab(
                     selected = activeTab == 2,
                     onClick = { activeTab = 2 },
                     text = {
                         Text(
-                            text = "Behind (${behindCount + atRiskCount})",
+                            text = stringResource(R.string.tab_behind_at_risk) + " (${behindCount + atRiskCount})",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             color = if (behindCount > 0) StatusBehindSchedule else TextSecondary
                         )
                     }
                 )
             }
 
-            // Category Filter Pills Row (All, Coding Apps #4A6BFF, Guitar Practice #FF6B4A, Creative & Other #3DDC97)
+            // Category Filter Pills Row
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -276,7 +295,7 @@ fun TasksScreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.ListAlt,
-                                    contentDescription = "Empty",
+                                    contentDescription = stringResource(R.string.cd_add_new_task),
                                     tint = AndyPrimary,
                                     modifier = Modifier.size(36.dp)
                                 )
@@ -286,7 +305,7 @@ fun TasksScreen(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Text(
-                            text = "No Tasks in this Tab",
+                            text = "No Tasks in this Filter",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
@@ -295,7 +314,7 @@ fun TasksScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "Tap '+' to create a new task or select a different category filter.",
+                            text = "Tap 'New Task' to create one or select another filter view.",
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center,
                             color = TextSecondary
@@ -329,7 +348,7 @@ fun TasksScreen(
             showConfetti = false
         }
 
-        // Bouncy Floating Action Button (#FF6B4A - Andy Coral)
+        // Bouncy Floating Action Button (#FF6B4A - Andy Coral) with Accessibility Label
         FloatingActionButton(
             onClick = onCreateNewTaskClicked,
             interactionSource = fabInteractionSource,
@@ -346,7 +365,10 @@ fun TasksScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = "Add Task")
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.cd_add_new_task)
+                )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("New Task", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }

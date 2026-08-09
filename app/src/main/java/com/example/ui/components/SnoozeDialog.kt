@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Close
@@ -12,10 +13,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.R
 import com.example.data.TaskEntity
 import com.example.ui.theme.*
 import com.example.util.bounceOnClick
@@ -28,6 +32,9 @@ fun SnoozeDialog(
     onSnoozeConfirmed: (hours: Int) -> Unit
 ) {
     var selectedHours by remember { mutableStateOf(task.snoozeIntervalHours) }
+    var isCustomMode by remember { mutableStateOf(false) }
+    var customHoursText by remember { mutableStateOf("") }
+
     val submitInteractionSource = remember { MutableInteractionSource() }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -54,7 +61,7 @@ fun SnoozeDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Alarm,
-                            contentDescription = "Snooze",
+                            contentDescription = stringResource(R.string.cd_snooze_reminder),
                             tint = AndyPrimary,
                             modifier = Modifier.size(24.dp)
                         )
@@ -68,7 +75,11 @@ fun SnoozeDialog(
                     }
 
                     IconButton(onClick = onDismiss) {
-                        Icon(imageVector = Icons.Default.Close, contentDescription = "Close", tint = TextSecondary)
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.cd_close_dialog),
+                            tint = TextSecondary
+                        )
                     }
                 }
 
@@ -82,29 +93,32 @@ fun SnoozeDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Segmented Selector Pills: 6h / 12h / 1 Day (Selected filled #4A6BFF, unselected outlined #7A7F9A)
+                // Segmented Selector Pills: 6h / 12h / 1 Day / Custom
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(
-                        6 to "6 Hours",
-                        12 to "12 Hours",
+                        6 to "6h",
+                        12 to "12h",
                         24 to "1 Day"
                     ).forEach { (hours, label) ->
-                        val isSelected = selectedHours == hours
+                        val isSelected = !isCustomMode && selectedHours == hours
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (isSelected) CodedPrimary else DarkSurface,
                             border = if (!isSelected) androidx.compose.foundation.BorderStroke(1.dp, StatusSnoozed) else null,
                             modifier = Modifier
                                 .weight(1f)
-                                .bounceOnClick { selectedHours = hours }
+                                .bounceOnClick {
+                                    isCustomMode = false
+                                    selectedHours = hours
+                                }
                                 .testTag("snooze_option_${hours}h")
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(vertical = 12.dp)
+                                modifier = Modifier.padding(vertical = 10.dp)
                             ) {
                                 Text(
                                     text = label,
@@ -115,6 +129,61 @@ fun SnoozeDialog(
                             }
                         }
                     }
+
+                    // Custom Hours Toggle Pill
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isCustomMode) CodedPrimary else DarkSurface,
+                        border = if (!isCustomMode) androidx.compose.foundation.BorderStroke(1.dp, StatusSnoozed) else null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .bounceOnClick { isCustomMode = true }
+                            .testTag("snooze_option_custom")
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "Custom",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isCustomMode) Color.White else StatusSnoozed
+                            )
+                        }
+                    }
+                }
+
+                if (isCustomMode) {
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = customHoursText,
+                        onValueChange = { input ->
+                            if (input.all { it.isDigit() } && input.length <= 3) {
+                                customHoursText = input
+                                input.toIntOrNull()?.let { h ->
+                                    if (h in 1..168) selectedHours = h
+                                }
+                            }
+                        },
+                        label = { Text("Custom Snooze Duration (Hours)", color = TextSecondary) },
+                        placeholder = { Text("e.g., 4, 18, or 48", color = StatusSnoozed) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = CodedPrimary,
+                            unfocusedBorderColor = DarkSurface,
+                            focusedContainerColor = DarkSurface,
+                            unfocusedContainerColor = DarkSurface,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("custom_snooze_input")
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -147,7 +216,7 @@ fun SnoozeDialog(
                         .bounceOnPress(submitInteractionSource)
                         .testTag("confirm_snooze_btn")
                 ) {
-                    Text("Snooze Reminder", fontWeight = FontWeight.Bold)
+                    Text("Snooze Reminder ($selectedHours Hours)", fontWeight = FontWeight.Bold)
                 }
             }
         }

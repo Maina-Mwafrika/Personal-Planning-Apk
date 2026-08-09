@@ -25,7 +25,9 @@ import com.example.data.TaskEntity
 import com.example.ui.theme.AndyPrimary
 import com.example.ui.theme.CodedPrimary
 import com.example.util.CalendarManager
-import com.example.util.bounceOnClick
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import com.example.util.bounceOnPress
 import java.util.*
 
 @Composable
@@ -81,11 +83,13 @@ fun CalendarScreen(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
+                val openAppInteractionSource = remember { MutableInteractionSource() }
                 Button(
                     onClick = { CalendarManager.openCalendarView(context) },
+                    interactionSource = openAppInteractionSource,
                     colors = ButtonDefaults.buttonColors(containerColor = CodedPrimary),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.bounceOnClick { CalendarManager.openCalendarView(context) }
+                    modifier = Modifier.bounceOnPress(openAppInteractionSource)
                 ) {
                     Icon(imageVector = Icons.Default.Launch, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -145,19 +149,18 @@ fun CalendarScreen(
                             )
                         }
 
+                        val syncInteractionSource = remember { MutableInteractionSource() }
                         Button(
                             onClick = {
                                 onToggleCalendarSync(task)
                                 CalendarManager.insertCalendarEvent(context, task)
                             },
+                            interactionSource = syncInteractionSource,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (task.isCalendarSynced) CodedPrimary else AndyPrimary
                             ),
-                            modifier = Modifier.bounceOnClick {
-                                onToggleCalendarSync(task)
-                                CalendarManager.insertCalendarEvent(context, task)
-                            }
+                            modifier = Modifier.bounceOnPress(syncInteractionSource)
                         ) {
                             Icon(imageVector = Icons.Default.Event, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))

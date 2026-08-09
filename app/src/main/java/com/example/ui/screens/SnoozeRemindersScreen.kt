@@ -23,7 +23,9 @@ import com.example.data.TaskEntity
 import com.example.ui.theme.AndyPrimary
 import com.example.ui.theme.CodedPrimary
 import com.example.ui.theme.StatusBehindSchedule
-import com.example.util.bounceOnClick
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import com.example.util.bounceOnPress
 
 @Composable
 fun SnoozeRemindersScreen(
@@ -149,11 +151,13 @@ fun SnoozeRemindersScreen(
                                 )
                             }
 
+                            val logClearInteractionSource = remember { MutableInteractionSource() }
                             Button(
                                 onClick = { onLogProgressClicked(task) },
+                                interactionSource = logClearInteractionSource,
                                 colors = ButtonDefaults.buttonColors(containerColor = AndyPrimary),
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.bounceOnClick { onLogProgressClicked(task) }
+                                modifier = Modifier.bounceOnPress(logClearInteractionSource)
                             ) {
                                 Text("Log & Clear", fontSize = 12.sp)
                             }
@@ -206,19 +210,23 @@ fun SnoozeRemindersScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val snoozeActionInteractionSource = remember { MutableInteractionSource() }
                             OutlinedButton(
                                 onClick = { onSnoozeClicked(task) },
+                                interactionSource = snoozeActionInteractionSource,
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.bounceOnClick { onSnoozeClicked(task) }
+                                modifier = Modifier.bounceOnPress(snoozeActionInteractionSource)
                             ) {
                                 Text("Snooze (${task.snoozeIntervalHours}h)", fontSize = 11.sp)
                             }
 
+                            val logActionInteractionSource = remember { MutableInteractionSource() }
                             Button(
                                 onClick = { onLogProgressClicked(task) },
+                                interactionSource = logActionInteractionSource,
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = AndyPrimary),
-                                modifier = Modifier.bounceOnClick { onLogProgressClicked(task) }
+                                modifier = Modifier.bounceOnPress(logActionInteractionSource)
                             ) {
                                 Text("Log", fontSize = 11.sp)
                             }

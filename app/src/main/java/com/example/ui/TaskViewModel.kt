@@ -16,11 +16,13 @@ data class TaskUiState(
     val selectedStatusFilter: String = "ALL", // "ALL", "BEHIND_SCHEDULE", "ON_TRACK", "COMPLETED"
     val searchQuery: String = "",
     val isSyncing: Boolean = false,
-    val lastSyncTimeFormatted: String = "Just now",
+    val lastSyncTimeFormatted: String = "Local Database Synced",
     val showCreateTaskSheet: Boolean = false,
     val editingTask: TaskEntity? = null,
     val progressLogTask: TaskEntity? = null,
-    val snoozeTask: TaskEntity? = null
+    val snoozeTask: TaskEntity? = null,
+    val confirmDeleteTask: TaskEntity? = null,
+    val recentlyDeletedTask: TaskEntity? = null
 )
 
 private data class TaskFilters(
@@ -49,11 +51,13 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedStatusFilter = MutableStateFlow("ALL")
     private val _searchQuery = MutableStateFlow("")
     private val _isSyncing = MutableStateFlow(false)
-    private val _lastSyncTimeFormatted = MutableStateFlow("Just now")
+    private val _lastSyncTimeFormatted = MutableStateFlow("Local Database Synced")
 
     private val _editingTask = MutableStateFlow<TaskEntity?>(null)
     private val _progressLogTask = MutableStateFlow<TaskEntity?>(null)
     private val _snoozeTask = MutableStateFlow<TaskEntity?>(null)
+    private val _confirmDeleteTask = MutableStateFlow<TaskEntity?>(null)
+    private val _recentlyDeletedTask = MutableStateFlow<TaskEntity?>(null)
     private val _showCreateTaskSheet = MutableStateFlow(false)
 
     private val filtersFlow = combine(
@@ -70,7 +74,23 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         repository.allDevices,
         filtersFlow
     ) { tasks, logs, devices, filters ->
-        val filtered = tasks.filter { task ->
+        val now = System.currentTimeMillis()
+        val tasksWithDerivedStatus = tasks.map { task ->
+            val liveStatus = TaskRepository.calculateScheduleStatus(
+                targetDate = task.targetDate,
+                progress = task.progressPercentage,
+                lastLoggedAt = task.lastProgressLoggedAt,
+                snoozeIntervalHours = task.snoozeIntervalHours,
+                currentTime = now
+            )
+            if (task.status != liveStatus.name) {
+                task.copy(status = liveStatus.name)
+            } else {
+                task
+            }
+        }
+
+        val filtered = tasksWithDerivedStatus.filter { task ->
             val matchCat = filters.category == "ALL" || task.category.equals(filters.category, ignoreCase = true)
             val matchStatus = filters.statusFilter == "ALL" || task.status.equals(filters.statusFilter, ignoreCase = true)
             val matchQuery = filters.searchQuery.isBlank() ||
@@ -91,7 +111,9 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             showCreateTaskSheet = _showCreateTaskSheet.value,
             editingTask = _editingTask.value,
             progressLogTask = _progressLogTask.value,
-            snoozeTask = _snoozeTask.value
+            snoozeTask = _snoozeTask.value,
+            confirmDeleteTask = _confirmDeleteTask.value,
+            recentlyDeletedTask = _recentlyDeletedTask.value
         )
     }.stateIn(
         scope = viewModelScope,
@@ -142,6 +164,37 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         _snoozeTask.value = null
     }
 
+    fun requestDeleteTask(task: TaskEntity) {
+        _confirmDeleteTask.value = task
+    }
+
+    fun cancelDeleteTask() {
+        _confirmDeleteTask.value = null
+    }
+
+    fun confirmDeleteTask() {
+        val task = _confirmDeleteTask.value ?: return
+        viewModelScope.launch {
+            _recentlyDeletedTask.value = task
+            repository.deleteTask(task)
+            _confirmDeleteTask.value = null
+            triggerRealtimeDeviceSync()
+        }
+    }
+
+    fun restoreLastDeletedTask() {
+        val task = _recentlyDeletedTask.value ?: return
+        viewModelScope.launch {
+            repository.insertTask(task)
+            _recentlyDeletedTask.value = null
+            triggerRealtimeDeviceSync()
+        }
+    }
+
+    fun clearRecentlyDeletedTask() {
+        _recentlyDeletedTask.value = null
+    }
+
     fun saveTask(
         title: String,
         description: String,
@@ -181,13 +234,6 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun deleteTask(task: TaskEntity) {
-        viewModelScope.launch {
-            repository.deleteTask(task)
-            triggerRealtimeDeviceSync()
-        }
-    }
-
     fun logProgress(taskId: Long, note: String, timeSpentMinutes: Int, progressIncrement: Int) {
         viewModelScope.launch {
             repository.logProgress(taskId, note, timeSpentMinutes, progressIncrement)
@@ -215,9 +261,9 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _isSyncing.value = true
             repository.updateDeviceSyncState()
-            delay(1200) // Simulate fast network sync
+            delay(800) // Simulate fast reactive database sync
             _isSyncing.value = false
-            _lastSyncTimeFormatted.value = "Synced 1s ago ⚡"
+            _lastSyncTimeFormatted.value = "Local DB Synced ⚡"
         }
     }
 }

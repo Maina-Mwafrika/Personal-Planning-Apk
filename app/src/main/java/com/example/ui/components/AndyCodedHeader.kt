@@ -1,8 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,15 +14,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.*
 import com.example.util.bounceOnClick
-import com.example.util.bounceOnPress
 import com.example.util.pulseAnimation
 import com.example.util.wiggleOnTap
 
@@ -93,7 +92,7 @@ fun AndyCodedHeader(
                     shape = CircleShape
                 ) {
                     Text(
-                        text = "⚡ Real-time",
+                        text = "⚡ Local DB",
                         color = CodedPrimary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -102,7 +101,7 @@ fun AndyCodedHeader(
                 }
             }
 
-            // Real-time Device Sync Status Pill (Pulsing dot)
+            // Real-time Local DB Sync Status Pill
             Surface(
                 color = DarkSurface,
                 shape = RoundedCornerShape(20.dp),
@@ -135,7 +134,7 @@ fun AndyCodedHeader(
 
                     Icon(
                         imageVector = Icons.Default.Sync,
-                        contentDescription = "Force Sync",
+                        contentDescription = stringResource(R.string.cd_sync_devices),
                         tint = CodedPrimary,
                         modifier = Modifier.size(14.dp)
                     )
@@ -145,7 +144,7 @@ fun AndyCodedHeader(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Search Bar Input
+        // Search Bar Input with Accessibility Description
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchQueryChanged,
@@ -153,7 +152,7 @@ fun AndyCodedHeader(
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
-                    contentDescription = "Search",
+                    contentDescription = stringResource(R.string.cd_search_tasks),
                     tint = TextSecondary
                 )
             },

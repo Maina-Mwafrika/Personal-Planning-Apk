@@ -122,19 +122,19 @@ class TaskRepository(
             targetDate: Long,
             progress: Int,
             lastLoggedAt: Long,
-            snoozeIntervalHours: Int
+            snoozeIntervalHours: Int,
+            currentTime: Long = System.currentTimeMillis()
         ): ScheduleStatus {
-            val now = System.currentTimeMillis()
             if (progress >= 100) return ScheduleStatus.COMPLETED
 
             val snoozeMs = snoozeIntervalHours * 3600_000L
-            val isOverdueByDeadline = now > targetDate && progress < 100
-            val isUnloggedOverdue = (now - lastLoggedAt) > snoozeMs && progress < 70
+            val isOverdueByDeadline = currentTime > targetDate
+            val isUnloggedOverdue = (currentTime - lastLoggedAt) > snoozeMs
 
-            return if (isOverdueByDeadline || isUnloggedOverdue) {
-                ScheduleStatus.BEHIND_SCHEDULE
-            } else {
-                ScheduleStatus.ON_TRACK
+            return when {
+                isOverdueByDeadline -> ScheduleStatus.BEHIND_SCHEDULE
+                isUnloggedOverdue -> ScheduleStatus.AT_RISK
+                else -> ScheduleStatus.ON_TRACK
             }
         }
     }

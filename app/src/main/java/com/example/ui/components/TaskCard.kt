@@ -10,10 +10,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,10 +20,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.ScheduleStatus
 import com.example.data.TaskCategory
 import com.example.data.TaskEntity
@@ -93,9 +93,9 @@ fun TaskCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .intrinsicMinHeight()
+                .height(IntrinsicSize.Min)
         ) {
-            // Colored Left Edge 4dp Strip Indicating Schedule Status
+            // Colored Left Edge 5dp Strip Indicating Schedule Status
             Box(
                 modifier = Modifier
                     .width(5.dp)
@@ -115,7 +115,7 @@ fun TaskCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Category Chip with Icon
+                        // Category Chip with Icon & Accessibility Label
                         Surface(
                             color = categoryFill,
                             shape = RoundedCornerShape(12.dp)
@@ -132,7 +132,7 @@ fun TaskCard(
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = categoryIcon,
-                                            contentDescription = null,
+                                            contentDescription = category.displayName,
                                             tint = Color.White,
                                             modifier = Modifier.size(10.dp)
                                         )
@@ -165,7 +165,7 @@ fun TaskCard(
                         }
                     }
 
-                    // Edit / Delete Actions
+                    // Edit / Delete Actions with Full Accessibility Labels
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
                             onClick = onEditClicked,
@@ -173,7 +173,7 @@ fun TaskCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit Task",
+                                contentDescription = stringResource(R.string.cd_edit_task),
                                 tint = TextSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -185,7 +185,7 @@ fun TaskCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Delete,
-                                contentDescription = "Delete Task",
+                                contentDescription = stringResource(R.string.cd_delete_task),
                                 tint = StatusBehindSchedule,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -254,7 +254,7 @@ fun TaskCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Bottom Badges: Calendar Sync & Snooze Indicator
+                // Bottom Badges: Calendar Sync & Snooze Indicator with Accessibility Labels
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -277,7 +277,7 @@ fun TaskCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.CalendarMonth,
-                                contentDescription = "Calendar Sync",
+                                contentDescription = stringResource(R.string.cd_toggle_calendar_sync),
                                 tint = if (task.isCalendarSynced) CodedPrimary else TextSecondary,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -305,7 +305,7 @@ fun TaskCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Alarm,
-                                contentDescription = "Snooze Interval",
+                                contentDescription = stringResource(R.string.cd_snooze_reminder),
                                 tint = if (isCurrentlySnoozed) StatusSnoozed else TextSecondary,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -322,7 +322,7 @@ fun TaskCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Primary Action Button: Log Progress (#FF6B4A)
+                // Primary Action Button: Log Progress (#FF6B4A) with Accessibility Label
                 Button(
                     onClick = onLogProgressClicked,
                     interactionSource = buttonInteractionSource,
@@ -343,7 +343,7 @@ fun TaskCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.AddTask,
-                            contentDescription = "Log Progress",
+                            contentDescription = stringResource(R.string.cd_log_progress),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -358,5 +358,3 @@ fun TaskCard(
         }
     }
 }
-
-private fun Modifier.intrinsicMinHeight() = this

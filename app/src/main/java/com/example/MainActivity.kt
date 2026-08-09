@@ -5,14 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material.icons.outlined.Alarm
@@ -22,8 +18,12 @@ import androidx.compose.material.icons.outlined.ListAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.TaskViewModel
 import com.example.ui.components.AndyCodedHeader
@@ -37,6 +37,11 @@ import com.example.ui.screens.TasksScreen
 import com.example.ui.theme.AndyCodedTheme
 import com.example.ui.theme.AndyPrimary
 import com.example.ui.theme.CodedPrimary
+import com.example.ui.theme.DarkSurfaceElevated
+import com.example.ui.theme.StatusBehindSchedule
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -51,7 +56,39 @@ class MainActivity : ComponentActivity() {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                 var currentTab by remember { mutableStateOf(0) } // 0: Tasks, 1: Snooze, 2: Calendar, 3: Devices
 
+                val snackbarHostState = remember { SnackbarHostState() }
+                val scope = rememberCoroutineScope()
+
+                // Handle Snackbar for Undo Delete
+                LaunchedEffect(uiState.recentlyDeletedTask) {
+                    val deleted = uiState.recentlyDeletedTask
+                    if (deleted != null) {
+                        scope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = "Task '${deleted.title}' deleted",
+                                actionLabel = "Undo",
+                                duration = SnackbarDuration.Short
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                viewModel.restoreLastDeletedTask()
+                            } else {
+                                viewModel.clearRecentlyDeletedTask()
+                            }
+                        }
+                    }
+                }
+
                 Scaffold(
+                    snackbarHost = {
+                        SnackbarHost(hostState = snackbarHostState) { data ->
+                            Snackbar(
+                                snackbarData = data,
+                                containerColor = DarkSurfaceElevated,
+                                contentColor = TextPrimary,
+                                actionColor = AndyPrimary
+                            )
+                        }
+                    },
                     topBar = {
                         AndyCodedHeader(
                             searchQuery = uiState.searchQuery,
@@ -74,10 +111,10 @@ class MainActivity : ComponentActivity() {
                                 icon = {
                                     Icon(
                                         imageVector = if (currentTab == 0) Icons.Default.ListAlt else Icons.Outlined.ListAlt,
-                                        contentDescription = "Tasks"
+                                        contentDescription = stringResource(R.string.nav_tasks)
                                     )
                                 },
-                                label = { Text("Tasks") },
+                                label = { Text(stringResource(R.string.nav_tasks)) },
                                 colors = NavigationBarItemDefaults.colors(selectedIconColor = AndyPrimary)
                             )
 
@@ -87,10 +124,10 @@ class MainActivity : ComponentActivity() {
                                 icon = {
                                     Icon(
                                         imageVector = if (currentTab == 1) Icons.Default.Alarm else Icons.Outlined.Alarm,
-                                        contentDescription = "Snooze"
+                                        contentDescription = stringResource(R.string.nav_snooze)
                                     )
                                 },
-                                label = { Text("Snooze (6h/12h/24h)") },
+                                label = { Text(stringResource(R.string.nav_snooze)) },
                                 colors = NavigationBarItemDefaults.colors(selectedIconColor = AndyPrimary)
                             )
 
@@ -100,10 +137,10 @@ class MainActivity : ComponentActivity() {
                                 icon = {
                                     Icon(
                                         imageVector = if (currentTab == 2) Icons.Default.CalendarMonth else Icons.Outlined.CalendarMonth,
-                                        contentDescription = "Calendar"
+                                        contentDescription = stringResource(R.string.nav_calendar)
                                     )
                                 },
-                                label = { Text("Calendar") },
+                                label = { Text(stringResource(R.string.nav_calendar)) },
                                 colors = NavigationBarItemDefaults.colors(selectedIconColor = CodedPrimary)
                             )
 
@@ -113,10 +150,10 @@ class MainActivity : ComponentActivity() {
                                 icon = {
                                     Icon(
                                         imageVector = if (currentTab == 3) Icons.Default.Devices else Icons.Outlined.Devices,
-                                        contentDescription = "Devices"
+                                        contentDescription = stringResource(R.string.nav_devices)
                                     )
                                 },
-                                label = { Text("Devices Sync") },
+                                label = { Text(stringResource(R.string.nav_devices)) },
                                 colors = NavigationBarItemDefaults.colors(selectedIconColor = AndyPrimary)
                             )
                         }
@@ -140,7 +177,7 @@ class MainActivity : ComponentActivity() {
                                 onSnoozeClicked = viewModel::openSnoozeDialog,
                                 onToggleCalendarSync = { viewModel.toggleCalendarSync(it.id) },
                                 onEditClicked = viewModel::openEditTaskSheet,
-                                onDeleteClicked = viewModel::deleteTask,
+                                onDeleteClicked = viewModel::requestDeleteTask,
                                 onCreateNewTaskClicked = viewModel::openCreateTaskSheet
                             )
 
@@ -159,6 +196,41 @@ class MainActivity : ComponentActivity() {
                                 devices = uiState.devices,
                                 isSyncing = uiState.isSyncing,
                                 onForceSyncClicked = viewModel::triggerRealtimeDeviceSync
+                            )
+                        }
+
+                        // Confirmation Dialog for Task Deletion
+                        uiState.confirmDeleteTask?.let { task ->
+                            AlertDialog(
+                                onDismissRequest = viewModel::cancelDeleteTask,
+                                title = {
+                                    Text(
+                                        text = stringResource(R.string.delete_task_title),
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.delete_task_confirm_msg, task.title),
+                                        fontSize = 14.sp,
+                                        color = TextSecondary
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = viewModel::confirmDeleteTask,
+                                        colors = ButtonDefaults.buttonColors(containerColor = StatusBehindSchedule)
+                                    ) {
+                                        Text(stringResource(R.string.action_delete), fontWeight = FontWeight.Bold)
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = viewModel::cancelDeleteTask) {
+                                        Text(stringResource(R.string.action_cancel), color = TextSecondary)
+                                    }
+                                },
+                                containerColor = DarkSurfaceElevated
                             )
                         }
 

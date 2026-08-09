@@ -39,8 +39,9 @@ object CalendarManager {
         val intent = Intent(Intent.ACTION_VIEW, builder.build())
         try {
             context.startActivity(intent)
-        } catch (e: Exception) {
             Toast.makeText(context, "Opening Calendar Agenda...", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(context, "Could not open System Calendar", Toast.LENGTH_SHORT).show()
         }
     }
 }

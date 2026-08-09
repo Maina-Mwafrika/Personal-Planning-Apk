@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,14 +20,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.DeviceSyncEntity
 import com.example.ui.theme.AndyPrimary
 import com.example.ui.theme.CodedPrimary
 import com.example.ui.theme.StatusOnTrack
-import com.example.util.bounceOnClick
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import com.example.util.bounceOnPress
 import com.example.util.pulseAnimation
 
 @Composable
@@ -44,7 +47,7 @@ fun DevicesSyncScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("devices_sync_screen")
     ) {
-        // Real-time Engine Banner
+        // Reactive Local Database & Sync Mesh Banner
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -66,7 +69,7 @@ fun DevicesSyncScreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Sync,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.cd_sync_devices),
                                     tint = CodedPrimary,
                                     modifier = Modifier
                                         .size(20.dp)
@@ -79,12 +82,12 @@ fun DevicesSyncScreen(
 
                         Column {
                             Text(
-                                text = "Real-Time Device Mesh",
+                                text = "Local Reactive Sync Mesh",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (isSyncing) "Syncing active state across devices..." else "All devices updated & in sync ⚡",
+                                text = if (isSyncing) "Syncing Room database state..." else "Local Room DB synced across all views ⚡",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -94,18 +97,24 @@ fun DevicesSyncScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
+                val forceSyncInteractionSource = remember { MutableInteractionSource() }
                 Button(
                     onClick = onForceSyncClicked,
+                    interactionSource = forceSyncInteractionSource,
                     colors = ButtonDefaults.buttonColors(containerColor = AndyPrimary),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .bounceOnClick { onForceSyncClicked() }
+                        .bounceOnPress(forceSyncInteractionSource)
                         .testTag("force_sync_now_btn")
                 ) {
-                    Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = stringResource(R.string.cd_sync_devices),
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Force Real-Time Sync Now ⚡", fontWeight = FontWeight.Bold)
+                    Text("Trigger Database Refresh ⚡", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -113,7 +122,7 @@ fun DevicesSyncScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "Connected Network Devices (${devices.size})",
+            text = "Registered Device Profiles (${devices.size})",
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
@@ -157,7 +166,7 @@ fun DevicesSyncScreen(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = icon,
-                                        contentDescription = null,
+                                        contentDescription = device.deviceName,
                                         tint = AndyPrimary,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -194,7 +203,7 @@ fun DevicesSyncScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
 
                                 Text(
-                                    text = "Last synced: Just now",
+                                    text = "Local sync active",
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -211,7 +220,7 @@ fun DevicesSyncScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "ONLINE",
+                                text = "ACTIVE",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = StatusOnTrack
