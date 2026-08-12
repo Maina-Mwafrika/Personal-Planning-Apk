@@ -34,4 +34,9 @@
     <!-- Sync Copy -->
     <string name="sync_status_local">Local Database Synced</string>
     <string name="sync_status_syncing">Syncing local state...</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_name">Task Reminders</string>
+    <string name="notification_channel_description">Alerts for tasks that are at risk or behind schedule</string>
+    <string name="notification_action_snooze">Snooze %1$dh</string>
 </resources>

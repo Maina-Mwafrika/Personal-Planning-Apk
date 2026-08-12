@@ -1,9 +1,12 @@
 package com.example
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -41,15 +44,24 @@ import com.example.ui.theme.DarkSurfaceElevated
 import com.example.ui.theme.StatusBehindSchedule
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.util.NotificationHelper
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: TaskViewModel by viewModels()
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Respect the user's choice either way; reminders just won't fire if denied. */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
 
         setContent {
             AndyCodedTheme {
@@ -58,6 +70,17 @@ class MainActivity : ComponentActivity() {
 
                 val snackbarHostState = remember { SnackbarHostState() }
                 val scope = rememberCoroutineScope()
+
+                // Open the progress dialog directly when launched from a reminder tap
+                LaunchedEffect(uiState.tasks) {
+                    val taskId = intent.getLongExtra(NotificationHelper.EXTRA_TASK_ID, -1L)
+                    if (taskId != -1L) {
+                        uiState.tasks.find { it.id == taskId }?.let { task ->
+                            viewModel.openProgressLogDialog(task)
+                        }
+                        intent.removeExtra(NotificationHelper.EXTRA_TASK_ID)
+                    }
+                }
 
                 // Handle Snackbar for Undo Delete
                 LaunchedEffect(uiState.recentlyDeletedTask) {
